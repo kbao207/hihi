@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life Dashboard v11.3 (Smart Timer)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- 1. THEME & WALLPAPER --- */
+        :root {
+            --bg-image: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=2564&q=80');
+            --bg-card: rgba(255, 255, 255, 0.75);
+            --bg-glass-hover: rgba(255, 255, 255, 0.9);
+            --text-main: #1e293b;
+            --text-sub: #475569;
+            --primary: #6366f1;
+            --danger: #ef4444;
+            --success: #10b981;
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            --border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+
+        html[data-theme="dark"] {
+            --bg-card: rgba(15, 23, 42, 0.85);
+            --bg-glass-hover: rgba(30, 41, 59, 0.95);
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --primary: #818cf8;
+            --shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+            --border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif; margin: 0; padding: 20px; min-height: 100vh;
+            background-image: var(--bg-image); background-size: cover; background-position: center; background-attachment: fixed;
+            color: var(--text-main); display: flex; justify-content: center; transition: background-image 0.5s ease-in-out;
+        }
+        body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.1); pointer-events: none; z-index: -1; }
+
+        .container { width: 100%; max-width: 1200px; }
+        button, input { font-family: inherit; outline: none; border: none; transition: 0.2s; cursor: pointer; }
+
+        /* Card Style */
+        .card {
+            background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-radius: 24px; border: var(--border); box-shadow: var(--shadow); padding: 25px; margin-bottom: 25px;
+            transition: transform 0.3s, background 0.3s;
+        }
+        .card:hover { transform: translateY(-3px); background: var(--bg-glass-hover); }
+
+        /* --- HEADER --- */
+        header { display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between; margin-bottom: 20px; }
+        .status-card { flex: 1; display: flex; align-items: center; justify-content: space-between; min-width: 300px; }
+        .streak-box { display: flex; align-items: center; gap: 15px; }
+        .fire-icon { font-size: 2.8rem; filter: drop-shadow(0 0 15px rgba(245, 158, 11, 0.6)); animation: burn 1.5s infinite alternate; }
+        @keyframes burn { from {transform: scale(1);} to {transform: scale(1.15) rotate(5deg);} }
+        .streak-count { font-size: 2.2rem; font-weight: 900; line-height: 1; }
+        
+        .btn-checkin { background: var(--text-main); color: var(--bg-card); padding: 12px 24px; border-radius: 14px; font-weight: 700; }
+        .btn-checkin:hover { transform: scale(1.05); }
+        .btn-checkin:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+        .controls-card { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .icon-btn { position: relative; width: 42px; height: 42px; border-radius: 12px; background: rgba(255,255,255,0.2); font-size: 1.3rem; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.3); transition: 0.2s; }
+        
+        /* Tooltip */
+        .icon-btn::before { content: attr(data-tooltip); position: absolute; bottom: 125%; left: 50%; transform: translateX(-50%) scale(0.5); background: var(--text-main); color: var(--bg-card); padding: 6px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; white-space: nowrap; opacity: 0; pointer-events: none; transition: 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55); box-shadow: 0 5px 15px rgba(0,0,0,0.1); z-index: 100; }
+        .icon-btn::after { content: ''; position: absolute; bottom: 110%; left: 50%; transform: translateX(-50%) scale(0); width: 6px; height: 6px; background: var(--text-main); border-radius: 50%; opacity: 0; transition: 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55); transition-delay: 0.05s; z-index: 99; }
+        .icon-btn:hover::before { opacity: 1; bottom: 135%; transform: translateX(-50%) scale(1); }
+        .icon-btn:hover::after { opacity: 1; bottom: 120%; transform: translateX(-50%) scale(1); }
+        .icon-btn:hover { background: var(--primary); color: white; border-color: transparent; z-index: 10; }
+        .icon-btn.active { background: var(--success); color: white; animation: pulse 2s infinite; }
+        
+        .vol-container { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.1); padding: 5px 12px; border-radius: 20px; margin: 0 5px; height: 42px; }
+        .vol-icon { font-size: 1.2rem; cursor: pointer; width: 20px; text-align: center; }
+        input[type=range] { -webkit-appearance: none; width: 80px; height: 4px; background: rgba(0,0,0,0.2); border-radius: 2px; cursor: pointer; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text-main); cursor: pointer; transition: 0.2s; }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+        .divider-v { width: 1px; height: 25px; background: rgba(0,0,0,0.1); margin: 0 2px; }
+
+        @keyframes pulse { 0% {box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);} 70% {box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);} 100% {box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);} }
+
+        /* --- GRID LAYOUT --- */
+        .grid-layout { display: grid; grid-template-columns: 340px 1fr; gap: 25px; }
+        @media (max-width: 900px) { .grid-layout { grid-template-columns: 1fr; } }
+
+        /* --- POMODORO FIXED --- */
+        .pomodoro-section { 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            min-height: 420px; position: relative; 
+        }
+        
+        .timer-circle-wrap { 
+            position: relative; width: 220px; height: 220px; 
+            display: flex; align-items: center; justify-content: center; 
+            margin: 0 auto 25px auto;
+        }
+        
+        .timer-svg { transform: rotate(-90deg); width: 220px; height: 220px; }
+        .circle-bg { fill: none; stroke: rgba(0,0,0,0.05); stroke-width: 8; }
+        .circle-progress { 
+            fill: none; stroke: var(--primary); stroke-width: 8; stroke-linecap: round; 
+            stroke-dasharray: 628; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; 
+            filter: drop-shadow(0 0 8px var(--primary-glow));
+        }
+
+        .timer-content { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        /* Font size dynamic via JS */
+        .timer-display { font-weight: 800; color: var(--text-main); line-height: 1; font-variant-numeric: tabular-nums; transition: font-size 0.3s; }
+        
+        .timer-input-wrap { display: flex; align-items: center; justify-content: center; gap: 5px; opacity: 0.7; margin-top: 5px; }
+        
+        .timer-input { width: 50px; text-align: center; font-weight: bold; background: transparent; color: var(--text-main); font-size: 1rem; border-bottom: 1px solid transparent; }
+        .timer-input:focus { border-bottom: 1px solid var(--primary); opacity: 1; }
+        
+        .btn-main { width: 80%; background: var(--primary); color: white; padding: 14px; border-radius: 50px; font-weight: 700; font-size: 1rem; box-shadow: 0 10px 20px var(--primary-glow); transition: 0.3s; }
+        .btn-main:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 15px 25px var(--primary-glow); }
+        .btn-main.active { background: var(--danger); box-shadow: 0 10px 20px rgba(239, 68, 68, 0.4); }
+        .session-count { margin-top: 15px; font-size: 0.9rem; color: var(--text-sub); font-weight: 500; }
+        .session-count span { font-weight: 800; color: var(--text-main); font-size: 1.1rem; }
+
+        /* --- CALENDAR --- */
+        .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; }
+        .day { aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 6px; cursor: pointer; position: relative; font-weight: 600; border: 1px solid transparent; transition: 0.2s; background: rgba(255,255,255,0.2); min-height: 90px; overflow: hidden; }
+        .day:hover { background: rgba(255,255,255,0.4); border-color: var(--primary); transform: scale(1.02); z-index: 2; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .day.today { border: 2px solid var(--primary); background: rgba(99, 102, 241, 0.05); }
+        .date-header { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-bottom: 4px; }
+        .solar-text { font-size: 1.1rem; font-weight: 800; line-height: 1; }
+        .lunar-text { font-size: 0.65rem; color: var(--text-sub); font-weight: 500; margin-top: 2px; }
+        .day.today .solar-text { color: var(--primary); }
+        .task-preview { font-size: 0.55rem; background: rgba(0, 0, 0, 0.05); color: var(--text-main); padding: 2px 6px; border-radius: 4px; margin-top: 2px; width: 100%; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; border-left: 2px solid var(--primary); }
+        .task-preview:nth-child(n+5) { display: none; }
+        .mini-mood { position: absolute; top: 4px; right: 4px; font-size: 0.8rem; }
+        .event-label { font-size: 0.55rem; color: var(--danger); font-weight: 800; position: absolute; bottom: 2px; right: 4px; text-align: right; width: auto; max-width: 90%; }
+
+        /* --- POPUPS --- */
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 999; opacity: 0; pointer-events: none; transition: 0.3s; }
+        .overlay.show { opacity: 1; pointer-events: all; }
+        .popup-box { background: var(--bg-card); padding: 30px; border-radius: 24px; text-align: center; animation: pop 0.3s; box-shadow: var(--shadow); max-width: 90%; }
+        
+        .stats-box { width: 500px; max-width: 95%; text-align: left; }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+        .stat-item { background: rgba(255,255,255,0.9); padding: 20px; border-radius: 16px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.05); }
+        html[data-theme="dark"] .stat-item { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255,255,255,0.1); }
+        .stat-num { font-size: 2.8rem; font-weight: 900; color: var(--primary); display: block; line-height: 1.1; margin-bottom: 5px; }
+        .stat-label { font-size: 0.9rem; color: var(--text-sub); font-weight: 600; }
+        
+        .mood-chart { display: flex; height: 200px; align-items: flex-end; justify-content: space-around; gap: 10px; margin-top: 20px; padding: 20px; background: rgba(0,0,0,0.05); border-radius: 15px; }
+        .mood-bar { width: 40px; background: var(--text-main); border-radius: 5px 5px 0 0; transition: height 0.5s ease; position: relative; }
+        .mood-bar:hover::after { content: attr(data-count); position: absolute; top: -25px; left: 50%; transform: translateX(-50%); background: var(--text-main); color: var(--bg-card); padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; }
+        .mood-legend { text-align: center; margin-top: 5px; font-size: 1.2rem; }
+
+        .day-detail-box { width: 400px; text-align: left; }
+        .day-detail-header { display: flex; justify-content: space-between; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .popup-list { list-style: none; padding: 0; margin: 0; max-height: 300px; overflow-y: auto; }
+        .popup-item { background: rgba(255,255,255,0.5); padding: 10px; margin-bottom: 5px; border-radius: 8px; display: flex; justify-content: space-between; }
+        .popup-moods { display: flex; justify-content: center; gap: 10px; margin: 15px 0; padding: 10px; background: rgba(0,0,0,0.05); border-radius: 10px; }
+        .p-mood { font-size: 1.5rem; cursor: pointer; opacity: 0.5; filter: grayscale(1); }
+        .p-mood.active { opacity: 1; filter: grayscale(0); transform: scale(1.2); }
+        .popup-input-group { display: flex; gap: 5px; margin-top: 15px; }
+        .popup-input { flex: 1; padding: 10px; border-radius: 8px; background: rgba(255,255,255,0.6); color: var(--text-main); }
+        .btn-popup-add { background: var(--primary); color: white; padding: 0 15px; border-radius: 8px; }
+
+        .wp-gallery { width: 600px; max-height: 80vh; overflow-y: auto; padding: 30px; }
+        .wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 20px; }
+        .wp-item { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; cursor: pointer; border: 2px solid transparent; }
+        .wp-item:hover { transform: scale(1.05); border-color: var(--primary); }
+
+        @keyframes pop { from {transform: scale(0.9);} to {transform: scale(1);} }
+        #upload-bg, #upload-music { display: none; }
+        .vol-popup { position: absolute; top: -40px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 5px 10px; border-radius: 8px; font-size: 0.8rem; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+        .vol-popup.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+    <div class="overlay" id="stats-popup">
+        <div class="popup-box stats-box">
+            <div class="day-detail-header">
+                <h3 style="margin:0; color:var(--primary)">Thống Kê Cuộc Sống</h3>
+                <button style="background:none; font-size:1.2rem; color:var(--text-sub)" onclick="document.getElementById('stats-popup').classList.remove('show')">✕</button>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span class="stat-num" id="stat-tasks">0%</span>
+                    <span class="stat-label">Hiệu suất công việc</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-num" id="stat-focus">0</span>
+                    <span class="stat-label">Phiên tập trung</span>
+                </div>
+            </div>
+
+            <h4 style="margin: 25px 0 10px 0; color:var(--text-sub); font-size:0.95rem">Biểu đồ Cảm Xúc (30 ngày qua)</h4>
+            <div class="mood-chart" id="mood-chart"></div>
+        </div>
+    </div>
+
+    <div class="overlay" id="streak-popup">
+        <div class="popup-box"><h1>🔥</h1><h2>Giữ lửa thành công!</h2></div>
+    </div>
+
+    <div class="overlay" id="day-popup">
+        <div class="popup-box day-detail-box">
+            <div class="day-detail-header">
+                <div style="display:flex; flex-direction:column;">
+                    <h3 style="margin:0; color:var(--primary)" id="popup-date-title">...</h3>
+                    <span id="popup-lunar-date" style="font-size:0.9rem; color:var(--text-sub)">...</span>
+                </div>
+                <button style="background:none; font-size:1.2rem; color:var(--text-sub)" onclick="closeDayPopup()">✕</button>
+            </div>
+            <div class="popup-moods">
+                <div class="p-mood" onclick="setPopupMood('happy')" title="Vui">😄</div>
+                <div class="p-mood" onclick="setPopupMood('calm')" title="Bình yên">😌</div>
+                <div class="p-mood" onclick="setPopupMood('tired')" title="Mệt">😫</div>
+                <div class="p-mood" onclick="setPopupMood('sad')" title="Buồn">😢</div>
+                <div class="p-mood" onclick="setPopupMood('angry')" title="Giận">😡</div>
+            </div>
+            <ul id="popup-list" class="popup-list"></ul>
+            <div class="popup-input-group">
+                <input type="text" id="popup-input" class="popup-input" placeholder="Việc cần làm..." onkeypress="if(event.key==='Enter') addPopupTask()">
+                <button class="btn-popup-add" onclick="addPopupTask()">Thêm</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay" id="wp-popup">
+        <div class="popup-box wp-gallery">
+            <h2 style="margin:0">Chọn Hình Nền</h2>
+            <div class="wp-grid" id="wp-grid-container"></div>
+            <button style="margin-top:20px; padding:8px 20px; background:var(--text-main); color:var(--bg-card); border-radius:8px" onclick="document.getElementById('wp-popup').classList.remove('show')">Đóng</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="alert-popup" onclick="this.classList.remove('show')">
+        <div class="popup-box"><h2 style="color:var(--danger)">Ảnh quá lớn!</h2> <p>Vui lòng chọn ảnh < 3MB.</p></div>
+    </div>
+
+    <div class="container">
+        <header>
+            <div class="card status-card">
+                <div class="streak-box">
+                    <div class="fire-icon">🔥</div>
+                    <div class="streak-info">
+                        <h2>Kỷ Luật Thép</h2>
+                        <div class="streak-count" id="streak-num">0</div>
+                        <div class="streak-desc">Ngày liên tiếp</div>
+                    </div>
+                </div>
+                <button class="btn-checkin" id="btn-checkin" onclick="doCheckIn()">⚡ Điểm danh</button>
+            </div>
+
+            <div class="card controls-card" style="position:relative">
+                <div id="vol-msg" class="vol-popup">50%</div>
+                <button class="icon-btn" onclick="showStats()" data-tooltip="Thống Kê">📊</button>
+                <div class="divider-v"></div>
+                <button class="icon-btn" onclick="toggleSound('rain')" data-tooltip="Tiếng Mưa">🌧️</button>
+                <button class="icon-btn" onclick="toggleSound('fire')" data-tooltip="Tiếng Lửa">🔥</button>
+                <button class="icon-btn" onclick="toggleSound('custom')" data-tooltip="Nhạc Chill">🎵</button>
+                <input type="file" id="upload-music" accept="audio/*" onchange="handleMusicUpload(this)" style="display:none">
+                
+                <div class="vol-container">
+                    <span id="vol-icon" class="vol-icon" onclick="toggleMute()">🔉</span>
+                    <input type="range" id="vol-slider" min="0" max="1" step="0.01" oninput="setVolume(this.value)">
+                </div>
+                <div class="divider-v"></div>
+                <button class="icon-btn" onclick="openWallpaperGallery()" data-tooltip="Kho Ảnh Nền">🖼️</button>
+                <button class="icon-btn" onclick="document.getElementById('upload-bg').click()" data-tooltip="Tải Ảnh Riêng">📷</button>
+                <input type="file" id="upload-bg" accept="image/*" onchange="handleBgUpload(this)">
+                <button class="icon-btn" onclick="toggleTheme()" data-tooltip="Sáng/Tối">🌗</button>
+            </div>
+        </header>
+
+        <div class="grid-layout">
+            <div class="card pomodoro-section">
+                <h3 style="text-align:center; margin:0 0 20px 0; letter-spacing: 2px; font-size:0.9rem; opacity:0.8">FOCUS TIMER</h3>
+                
+                <div class="timer-circle-wrap">
+                    <svg class="timer-svg" width="220" height="220">
+                        <circle class="circle-bg" cx="110" cy="110" r="100"></circle>
+                        <circle class="circle-progress" id="progress-ring" cx="110" cy="110" r="100"></circle>
+                    </svg>
+                    <div class="timer-content">
+                        <div class="timer-display" id="timer">25:00</div>
+                        <div class="timer-input-wrap">
+                            <input type="number" id="pomo-input" class="timer-input" value="25" min="1" max="720" placeholder="Phút" onchange="resetTimer()">
+                            <span style="font-size:0.8rem">phút</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn-main" onclick="toggleTimer()" id="btn-timer">BẮT ĐẦU</button>
+                <div class="session-count">Hôm nay: <span id="session-num">0</span> phiên</div>
+            </div>
+
+            <div class="card">
+                <div class="cal-header">
+                    <button style="background:none; font-size:1.5rem;" onclick="moveMonth(-1)">❮</button>
+                    <h2 id="month-year" style="margin:0; font-weight:800">...</h2>
+                    <button style="background:none; font-size:1.5rem;" onclick="moveMonth(1)">❯</button>
+                </div>
+                <div class="days-grid" id="calendar-days"></div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="audio-rain" loop src="https://assets.mixkit.co/active_storage/sfx/2493/2493-preview.mp3"></audio>
+    <audio id="audio-fire" loop src="https://assets.mixkit.co/active_storage/sfx/2653/2653-preview.mp3"></audio>
+    <audio id="audio-custom" loop src="In Love.mp3"></audio>
+
+    <script>
+        const holidays = {"1-1":"Tết Dương","14-2":"Valentine","8-3":"Q.Tế P.Nữ","30-4":"GP Miền Nam","1-5":"Q.Tế LĐ","1-6":"Thiếu Nhi","2-9":"Quốc Khánh","20-10":"P.Nữ VN","20-11":"Nhà Giáo","24-12":"Noel","16-2":"30 Tết","17-2":"Mùng 1","18-2":"Mùng 2","19-2":"Mùng 3","26-4":"Giỗ Tổ"};
+        const moodIcons = {'happy':'😄','calm':'😌','tired':'😫','sad':'😢','angry':'😡'};
+        const moodColors = {'happy':'#fbbf24','calm':'#34d399','tired':'#94a3b8','sad':'#60a5fa','angry':'#f87171'};
+        
+        let globalVolume = parseFloat(localStorage.getItem('volume') || 0.5);
+        document.getElementById('vol-slider').value = globalVolume;
+        updateVolIcon(globalVolume);
+
+        function setVolume(val) {
+            globalVolume = parseFloat(val);
+            if(currSound) currSound.volume = globalVolume;
+            localStorage.setItem('volume', globalVolume);
+            updateVolIcon(globalVolume);
+            const msg = document.getElementById('vol-msg');
+            msg.innerText = Math.round(globalVolume*100) + '%';
+            msg.classList.add('show'); setTimeout(()=>msg.classList.remove('show'),1000);
+        }
+        function updateVolIcon(vol) {
+            const icon = document.getElementById('vol-icon');
+            if(vol == 0) icon.innerText = '🔇'; else if(vol < 0.5) icon.innerText = '🔉'; else icon.innerText = '🔊';
+        }
+        function toggleMute() {
+            const slider = document.getElementById('vol-slider');
+            if(globalVolume > 0) { slider.value = 0; setVolume(0); } else { slider.value = 0.5; setVolume(0.5); }
+        }
+
+        const wallpapers = ["https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=2564&q=80","https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=2560&q=80","https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?auto=format&fit=crop&w=1974&q=80","https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2560&q=80","https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=2560&q=80","https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=2560&q=80","https://images.unsplash.com/photo-1614850523459-c2f4c699c52e?auto=format&fit=crop&w=2560&q=80","https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&w=2560&q=80","https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2560&q=80","https://images.unsplash.com/photo-1531685218883-79072162989d?auto=format&fit=crop&w=2560&q=80"];
+
+        function openWallpaperGallery() {
+            const container = document.getElementById('wp-grid-container'); container.innerHTML = ''; 
+            wallpapers.forEach(url => {
+                const img = document.createElement('img'); img.src = url.replace('w=2564', 'w=300').replace('w=2560', 'w=300');
+                img.className = 'wp-item'; img.onclick = () => { document.documentElement.style.setProperty('--bg-image', `url('${url}')`); localStorage.setItem('savedWallpaper', url); document.getElementById('wp-popup').classList.remove('show'); };
+                container.appendChild(img);
+            });
+            document.getElementById('wp-popup').classList.add('show');
+        }
+        function handleBgUpload(input) {
+            if (input.files && input.files[0]) {
+                const file = input.files[0]; if(file.size > 3*1024*1024) { document.getElementById('alert-popup').classList.add('show'); return; }
+                const reader = new FileReader(); reader.onload = function(e) { const bgUrl = e.target.result; document.documentElement.style.setProperty('--bg-image', `url('${bgUrl}')`); try { localStorage.setItem('savedWallpaper', bgUrl); } catch(err) {} };
+                reader.readAsDataURL(file);
+            }
+        }
+        const savedWP = localStorage.getItem('savedWallpaper'); if(savedWP) document.documentElement.style.setProperty('--bg-image', `url('${savedWP}')`);
+        function handleMusicUpload(input) { if (input.files && input.files[0]) { const file = input.files[0]; const audioUrl = URL.createObjectURL(file); const audioEl = document.getElementById('audio-custom'); audioEl.src = audioUrl; toggleSound('custom'); } }
+
+        function initStreak() {
+            const today = new Date().toLocaleDateString('sv-SE'); const lastCheck = localStorage.getItem('lastCheckDate'); let streak = parseInt(localStorage.getItem('streakCount') || 0);
+            if (lastCheck) { const diff = (new Date(today) - new Date(lastCheck)) / (1000*60*60*24); if (diff > 1) { streak = 0; localStorage.setItem('streakCount', 0); } }
+            document.getElementById('streak-num').innerText = streak; if (lastCheck === today) disableCheckInBtn();
+        }
+        function doCheckIn() {
+            const today = new Date().toLocaleDateString('sv-SE'); let streak = parseInt(localStorage.getItem('streakCount') || 0);
+            streak++; localStorage.setItem('streakCount', streak); localStorage.setItem('lastCheckDate', today);
+            document.getElementById('streak-num').innerText = streak; document.getElementById('streak-popup').classList.add('show'); disableCheckInBtn(); setTimeout(() => { document.getElementById('streak-popup').classList.remove('show'); }, 2000);
+        }
+        function disableCheckInBtn() { const btn = document.getElementById('btn-checkin'); btn.innerHTML = "✅ Đã xong"; btn.disabled = true; btn.style.background = "var(--success)"; }
+
+        // --- STATS LOGIC ---
+        function showStats() {
+            const moodCounts = { happy:0, calm:0, tired:0, sad:0, angry:0 };
+            let totalTasks = 0, doneTasks = 0;
+            const sessionNum = parseInt(localStorage.getItem('sessionCount') || 0);
+
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                    const data = JSON.parse(localStorage.getItem(key));
+                    if (data.mood) moodCounts[data.mood]++;
+                    if (data.tasks) {
+                        data.tasks.forEach(t => { totalTasks++; if(t.done) doneTasks++; });
+                    }
+                }
+            }
+
+            document.getElementById('stat-focus').innerText = sessionNum;
+            const rate = totalTasks > 0 ? Math.round((doneTasks/totalTasks)*100) : 0;
+            document.getElementById('stat-tasks').innerText = `${rate}%`;
+
+            const chart = document.getElementById('mood-chart'); chart.innerHTML = '';
+            const maxVal = Math.max(...Object.values(moodCounts), 1);
+            
+            Object.keys(moodCounts).forEach(m => {
+                const count = moodCounts[m];
+                const height = (count / maxVal) * 100;
+                const bar = document.createElement('div');
+                bar.className = 'mood-bar';
+                bar.style.height = `${Math.max(height, 5)}%`;
+                bar.style.backgroundColor = moodColors[m];
+                bar.setAttribute('data-count', count);
+                
+                const wrapper = document.createElement('div');
+                wrapper.style.display = 'flex'; wrapper.style.flexDirection = 'column'; wrapper.style.alignItems = 'center'; wrapper.style.height = '100%'; wrapper.style.justifyContent = 'flex-end';
+                const legend = document.createElement('div');
+                legend.className = 'mood-legend'; legend.innerText = moodIcons[m];
+
+                wrapper.appendChild(bar); wrapper.appendChild(legend); chart.appendChild(wrapper);
+            });
+            document.getElementById('stats-popup').classList.add('show');
+        }
+
+        // --- LUNAR LOGIC (DEMO) ---
+        function getLunarDate(d, m, y) {
+            const solarDate = new Date(y, m-1, d); const baseDate = new Date(2026, 1, 17); 
+            const diffTime = solarDate - baseDate; const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            let lunarD = 1 + diffDays; let lunarM = 1;
+            while (lunarD <= 0) { lunarM--; if(lunarM < 1) lunarM = 12; lunarD += 30; }
+            while (lunarD > 30) { lunarD -= 30; lunarM++; if(lunarM > 12) lunarM = 1; }
+            return { day: lunarD, month: lunarM };
+        }
+
+        // --- CALENDAR & POPUP ---
+        let currentDate = new Date(), selectedKey = new Date().toLocaleDateString('sv-SE');
+
+        function renderCalendar() {
+            const y = currentDate.getFullYear(), m = currentDate.getMonth();
+            document.getElementById('month-year').innerText = `Tháng ${m+1}, ${y}`;
+            const firstDay = new Date(y, m, 1).getDay(), daysInMonth = new Date(y, m+1, 0).getDate();
+            const grid = document.getElementById('calendar-days'); grid.innerHTML = '';
+            for(let i=0; i<firstDay; i++) grid.innerHTML += '<div></div>';
+            
+            for(let d=1; d<=daysInMonth; d++) {
+                const key = new Date(y, m, d).toLocaleDateString('sv-SE'), holidayKey = `${d}-${m+1}`;
+                const data = JSON.parse(localStorage.getItem(key) || '{}');
+                const lunar = getLunarDate(d, m+1, y);
+                
+                const el = document.createElement('div');
+                el.className = `day ${key === new Date().toLocaleDateString('sv-SE') ? 'today' : ''}`;
+                el.onclick = () => openDayPopup(key, d, m, y, lunar);
+
+                let html = `<div class="date-header"><span class="solar-text">${d}</span><span class="lunar-text">${lunar.day}/${lunar.month}</span></div>`;
+                if (data.tasks && data.tasks.length > 0) {
+                    data.tasks.slice(0, 3).forEach(t => {
+                        html += `<div class="task-preview" style="text-decoration:${t.done?'line-through':'none'}; opacity:${t.done?0.6:1}">${t.text}</div>`;
+                    });
+                    if (data.tasks.length > 3) html += `<div style="font-size:0.5rem; text-align:center; color:var(--text-sub)">+${data.tasks.length - 3} việc</div>`;
+                }
+                if (holidays[holidayKey]) html += `<div class="event-label">${holidays[holidayKey]}</div>`;
+                if (data.mood) html += `<div class="mini-mood">${moodIcons[data.mood]}</div>`;
+                el.innerHTML = html; grid.appendChild(el);
+            }
+        }
+        function moveMonth(n) { currentDate.setMonth(currentDate.getMonth()+n); renderCalendar(); }
+
+        function openDayPopup(key, d, m, y, lunar) {
+            selectedKey = key;
+            const lunarStr = lunar ? `(Âm lịch: ${lunar.day}/${lunar.month})` : '';
+            document.getElementById('popup-date-title').innerText = `Ngày ${d}/${m+1}/${y}`;
+            document.getElementById('popup-lunar-date').innerText = lunarStr;
+            const data = JSON.parse(localStorage.getItem(key) || '{}');
+            renderPopupTasks(data.tasks || []);
+            document.querySelectorAll('.p-mood').forEach(btn => {
+                btn.classList.remove('active');
+                if(data.mood && moodIcons[data.mood] === btn.innerText) btn.classList.add('active');
+            });
+            document.getElementById('day-popup').classList.add('show');
+            document.getElementById('popup-input').focus();
+        }
+        function closeDayPopup() { document.getElementById('day-popup').classList.remove('show'); renderCalendar(); }
+
+        function renderPopupTasks(tasks) {
+            const list = document.getElementById('popup-list'); list.innerHTML = '';
+            if(!tasks || tasks.length === 0) list.innerHTML = '<li style="text-align:center;opacity:0.6;font-style:italic">Chưa có ghi chú nào.</li>';
+            tasks.forEach((t, i) => {
+                const li = document.createElement('li'); li.className = 'popup-item';
+                li.innerHTML = `<div style="cursor:pointer; text-decoration:${t.done?'line-through':'none'}" onclick="togglePopupTask(${i})">${t.done?'☑️':'⬜'} ${t.text}</div><span style="color:red;cursor:pointer" onclick="deletePopupTask(${i})">✕</span>`;
+                list.appendChild(li);
+            });
+        }
+        function addPopupTask() {
+            const val = document.getElementById('popup-input').value; if(!val) return;
+            const data = JSON.parse(localStorage.getItem(selectedKey) || '{}');
+            if(!data.tasks) data.tasks = []; data.tasks.push({text:val, done:false});
+            localStorage.setItem(selectedKey, JSON.stringify(data));
+            document.getElementById('popup-input').value = ''; renderPopupTasks(data.tasks);
+        }
+        function togglePopupTask(i) {
+            const data = JSON.parse(localStorage.getItem(selectedKey));
+            data.tasks[i].done = !data.tasks[i].done;
+            localStorage.setItem(selectedKey, JSON.stringify(data)); renderPopupTasks(data.tasks);
+        }
+        function deletePopupTask(i) {
+            const data = JSON.parse(localStorage.getItem(selectedKey));
+            data.tasks.splice(i, 1);
+            localStorage.setItem(selectedKey, JSON.stringify(data)); renderPopupTasks(data.tasks);
+        }
+        function setPopupMood(mood) {
+            const data = JSON.parse(localStorage.getItem(selectedKey) || '{}');
+            data.mood = mood; localStorage.setItem(selectedKey, JSON.stringify(data));
+            document.querySelectorAll('.p-mood').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.p-mood[title="${getMoodTitle(mood)}"]`).classList.add('active');
+        }
+        function getMoodTitle(m) { if(m=='happy') return 'Vui'; if(m=='calm') return 'Bình yên'; if(m=='tired') return 'Mệt'; if(m=='sad') return 'Buồn'; if(m=='angry') return 'Giận'; }
+
+        // --- CIRCLE TIMER (SMART FORMAT) ---
+        let timerInt, isRunning=false, timeLeft=25*60;
+        let sessionCount = parseInt(localStorage.getItem('sessionCount') || 0);
+        document.getElementById('session-num').innerText = sessionCount;
+
+        const circle = document.getElementById('progress-ring');
+        const radius = circle.r.baseVal.value;
+        const circumference = radius * 2 * Math.PI;
+        circle.style.strokeDasharray = `${circumference} ${circumference}`;
+        circle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) { const offset = circumference - (percent / 100) * circumference; circle.style.strokeDashoffset = offset; }
+        
+        function resetTimer() { 
+            clearInterval(timerInt); isRunning=false; 
+            document.getElementById('btn-timer').innerText = "BẮT ĐẦU"; 
+            document.getElementById('btn-timer').classList.remove('active');
+            const val = parseInt(document.getElementById('pomo-input').value) || 25; 
+            timeLeft = val*60; updateTimerDisplay(); setProgress(0);
+            document.getElementById('pomo-input').disabled = false;
+        }
+
+        // UPDATED: Logic hiển thị giờ:phút:giây nếu > 60 phút
+        function updateTimerDisplay() { 
+            const h = Math.floor(timeLeft / 3600);
+            const m = Math.floor((timeLeft % 3600) / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            const timerEl = document.getElementById('timer');
+
+            if (h > 0) {
+                // Hiển thị H:MM:SS
+                const hDisplay = h.toString().padStart(2, '0');
+                timerEl.innerText = `${hDisplay}:${m}:${s}`;
+                timerEl.style.fontSize = "2.8rem"; // Thu nhỏ chữ để vừa vòng tròn
+            } else {
+                // Hiển thị MM:SS (Mặc định)
+                timerEl.innerText = `${m}:${s}`;
+                timerEl.style.fontSize = "3.5rem";
+            }
+        }
+
+        function toggleTimer() { 
+            if(isRunning) { 
+                clearInterval(timerInt); isRunning=false; 
+                document.getElementById('btn-timer').innerText = "TIẾP TỤC"; 
+                document.getElementById('btn-timer').classList.remove('active');
+                document.getElementById('pomo-input').disabled = false;
+            } else { 
+                isRunning=true; 
+                document.getElementById('btn-timer').innerText = "TẠM DỪNG"; 
+                document.getElementById('btn-timer').classList.add('active');
+                document.getElementById('pomo-input').disabled = true;
+                const totalTime = (parseInt(document.getElementById('pomo-input').value) || 25) * 60;
+                timerInt = setInterval(() => { 
+                    timeLeft--; updateTimerDisplay(); 
+                    const percent = ((totalTime - timeLeft) / totalTime) * 100; setProgress(percent);
+                    if(timeLeft<=0) { 
+                        clearInterval(timerInt); alert("Hoàn thành phiên làm việc!"); 
+                        sessionCount++; localStorage.setItem('sessionCount', sessionCount);
+                        document.getElementById('session-num').innerText = sessionCount; resetTimer(); 
+                    } 
+                }, 1000); 
+            } 
+        }
+
+        let currSound = null;
+        function toggleSound(type) {
+            const audio = document.getElementById(`audio-${type}`);
+            let btn; if(type === 'custom') btn = document.querySelector('button[title="Nhạc Chill"]'); else btn = document.querySelector(`button[onclick="toggleSound('${type}')"]`);
+            if(currSound && currSound!==audio) { currSound.pause(); document.querySelectorAll('.icon-btn').forEach(b=>b.classList.remove('active')); }
+            if(audio.paused) { audio.volume = globalVolume; audio.play(); if(btn) btn.classList.add('active'); currSound=audio; } else { audio.pause(); if(btn) btn.classList.remove('active'); currSound=null; }
+        }
+        function toggleTheme() { const html = document.documentElement; const newTheme = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; html.setAttribute('data-theme', newTheme); localStorage.setItem('theme', newTheme); }
+        const savedTheme = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', savedTheme);
+
+        initStreak(); renderCalendar();
+    </script>
+</body>
+</html>
